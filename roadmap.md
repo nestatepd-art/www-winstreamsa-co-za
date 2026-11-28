@@ -1,4 +1,6 @@
 # Sending and monitoring
+- [x] Fix repeated historical MyBrada warnings; 15 tests pass, actual provider history has zero recent failures, and actual database deduplication finds the prior alert beyond 50 checks.
+- [ ] Publish the monitoring fix to stop live repeat warnings (awaiting explicit publish request).
 - [x] End-to-end send test; block undeliverable client addresses before/after sending (dead domain, provider-blocked address) and verify working address delivers.
 - [x] Check all public pages, sitemap pages and outside links for broken links (none found).
 - [x] In-app monitor emailing sales@nativedigital.co.za about errors, dead/rage clicks, failed actions, broken links, undelivered emails, failed checks and new versions; admin Monitor page.

@@ -4,16 +4,8 @@
  */
 export const RELEASE_NOTES: { change: string; userImpact: string }[] = [
   {
-    change: "Email sending now checks the client's address can receive mail before and right after sending.",
+    change: "Fixed repeat email warnings caused by old failed emails and repeated monitoring checks.",
     userImpact:
-      "Quotes, invoices, proposals, follow-ups and recurring invoices no longer show 'sent' when the client's mailbox rejects the email. Users see a clear message to correct the address instead of silent non-delivery.",
-  },
-  {
-    change: "Recurring invoices count issued invoices separately from emails actually delivered.",
-    userImpact: "The Recurring page no longer says 'sent' for invoices whose email was blocked.",
-  },
-  {
-    change: "New in-app monitor alerts sales@nativedigital.co.za about errors, dead clicks, rage clicks, failed actions, undelivered emails, failed page checks and new versions.",
-    userImpact: "No visible change for users; problems are reported to the operator within minutes.",
+      "Old failures are excluded after three days, and a previously emailed warning stays suppressed throughout its promised notification window, even after hundreds of checks; genuine new failures still produce alerts.",
   },
 ];

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isRecentFailedEmail } from "@/lib/monitor-email";
 
 // Scheduled hourly backstop: page and service checks, plus emails that bounced
 // after sending. Real-user problems are reported instantly by the browser
@@ -68,6 +69,7 @@ export const Route = createFileRoute("/api/public/monitor/heartbeat")({
           const headers = { Authorization: `Bearer ${LOVABLE_API_KEY}`, "X-Connection-Api-Key": RESEND_API_KEY };
           try {
             const dom = await fetch(`${GATEWAY_URL}/domains`, { headers });
+            if (!dom.ok) throw new Error(`Email domain check failed (${dom.status}): ${(await dom.text()).slice(0, 300)}`);
             const dj: any = await dom.json();
             const verified = (dj?.data ?? []).some((d: any) => d?.status === "verified");
             if (!verified) {
@@ -80,13 +82,13 @@ export const Route = createFileRoute("/api/public/monitor/heartbeat")({
               });
             }
             const list = await fetch(`${GATEWAY_URL}/emails?limit=100`, { headers });
+            if (!list.ok) throw new Error(`Email delivery check failed (${list.status}): ${(await list.text()).slice(0, 300)}`);
             const lj: any = await list.json();
-            const cutoff = Date.now() - 3 * 86400_000;
+            const now = Date.now();
             let undelivered = 0;
             for (const e of lj?.data ?? []) {
               const ev = String(e?.last_event ?? "");
-              if (!["bounced", "suppressed", "complained", "failed"].includes(ev)) continue;
-              if (new Date(String(e.created_at).replace(" ", "T")).getTime() < cutoff) continue;
+              if (!isRecentFailedEmail(e, now)) continue;
               undelivered++;
               await recordMonitorEvent({
                 kind: "email_undelivered",

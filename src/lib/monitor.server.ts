@@ -5,6 +5,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { BUILD_INFO } from "./build-info";
+import { hasRecentMonitorAlert } from "./monitor-email";
 
 export const MONITOR_ALERT_TO = "sales@nativedigital.co.za";
 const DEFAULT_DEDUPE_HOURS = 6;
@@ -149,13 +150,12 @@ export async function recordMonitorEvent(ev: MonitorEventInput): Promise<{ notif
     const dedupeHours = ev.dedupeHours ?? DEFAULT_DEDUPE_HOURS;
     const since = new Date(Date.now() - dedupeHours * 3600_000).toISOString();
 
-    const { data: prior } = await db
+    const alreadyNotified = await hasRecentMonitorAlert(db, fingerprint, since);
+    const { count: priorCount } = await db
       .from("monitor_events")
-      .select("id, notified")
+      .select("id", { count: "exact", head: true })
       .eq("fingerprint", fingerprint)
-      .gte("created_at", since)
-      .limit(50);
-    const alreadyNotified = (prior ?? []).some((p: any) => p.notified);
+      .gte("created_at", since);
 
     let notify = !alreadyNotified;
     if (notify) {
@@ -189,7 +189,7 @@ export async function recordMonitorEvent(ev: MonitorEventInput): Promise<{ notif
     await sendViaResend({
       to: MONITOR_ALERT_TO,
       subject: `[WinStream ${ev.severity === "critical" ? "CRITICAL" : ev.kind === "deploy" ? "Update" : "Alert"}] ${ev.title}`.slice(0, 180),
-      html: alertEmailHtml({ ...ev, dedupeHours }, (prior?.length ?? 0) + 1),
+      html: alertEmailHtml({ ...ev, dedupeHours }, (priorCount ?? 0) + 1),
       fromName: "WinStream Monitor",
       monitor: false,
     });
