@@ -59,7 +59,13 @@ export const Route = createFileRoute("/api/public/monitor/report")({
         }
 
         const { recordMonitorEvent, makeFingerprint } = await import("@/lib/monitor.server");
-        const severity = parsed.kind === "js_error" || parsed.kind === "request_failed" ? "critical" : "warning";
+        const { isNetworkFailureKey, isTelemetryRequest, NETWORK_FAILURE_IMPACT } = await import("@/lib/monitor-request");
+        const connectionOnly = parsed.kind === "request_failed" && isNetworkFailureKey(parsed.key);
+        // Older cached app versions may still report background analytics calls.
+        const requestUrl = String(parsed.detail?.["Request"] ?? "");
+        if (connectionOnly && isTelemetryRequest(requestUrl, request.url)) return new Response(null, { status: 204 });
+        const severity =
+          !connectionOnly && (parsed.kind === "js_error" || parsed.kind === "request_failed") ? "critical" : "warning";
         await recordMonitorEvent({
           kind: parsed.kind,
           severity,
@@ -69,6 +75,7 @@ export const Route = createFileRoute("/api/public/monitor/report")({
           buildId: parsed.buildId ?? null,
           userAgent: request.headers.get("user-agent"),
           detail: parsed.detail ?? {},
+          ...(connectionOnly ? { userImpact: NETWORK_FAILURE_IMPACT } : {}),
         });
         return new Response(null, { status: 204 });
       },

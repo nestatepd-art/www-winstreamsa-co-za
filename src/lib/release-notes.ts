@@ -4,8 +4,8 @@
  */
 export const RELEASE_NOTES: { change: string; userImpact: string }[] = [
   {
-    change: "Fixed repeat email warnings caused by old failed emails and repeated monitoring checks.",
+    change: "Stopped false \"A request could not reach the server\" alerts.",
     userImpact:
-      "Old failures are excluded after three days, and a previously emailed warning stays suppressed throughout its promised notification window, even after hundreds of checks; genuine new failures still produce alerts.",
+      "Nothing changes for users. The monitor no longer raises an alert when a page moves on (for example straight after sign-in) or when a background visitor-statistics call is dropped; a genuine lost connection is now reported as a warning rather than critical.",
   },
 ];

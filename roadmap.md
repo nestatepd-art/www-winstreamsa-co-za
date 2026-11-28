@@ -1,4 +1,5 @@
 # Sending and monitoring
+- [x] Stop false "request could not reach the server" alerts from page hand-offs and analytics calls; tests cover the 28 Nov alert.
 - [x] Fix repeated historical MyBrada warnings; 15 tests pass, actual provider history has zero recent failures, and actual database deduplication finds the prior alert beyond 50 checks.
 - [ ] Publish the monitoring fix to stop live repeat warnings (awaiting explicit publish request).
 - [x] End-to-end send test; block undeliverable client addresses before/after sending (dead domain, provider-blocked address) and verify working address delivers.

@@ -4,6 +4,10 @@
  * which alerts the operator by email. Runs only on the live site.
  */
 import { BUILD_INFO } from "./build-info";
+import { isTelemetryRequest, shouldReportNetworkFailure } from "./monitor-request";
+
+/** Wait before reporting a network failure, so a page that is moving on never reports its cancelled requests. */
+const NETWORK_CONFIRM_MS = 2500;
 
 type Report = {
   kind: "js_error" | "dead_click" | "rage_click" | "request_failed" | "broken_link";
@@ -20,6 +24,7 @@ let installed = false;
 let sentCount = 0;
 const sentKeys = new Set<string>();
 let networkActivity = 0;
+let leaving = false;
 
 function isLiveHost(host: string) {
   return /(^|\.)winstreamsa\.co\.za$/.test(host) || host === "www-winstreamsa-co-za.lovable.app";
@@ -116,6 +121,10 @@ export function installMonitor() {
   });
 
   // ---- Failed requests ----
+  // Browsers cancel in-flight requests when a page reloads or navigates away.
+  window.addEventListener("beforeunload", () => (leaving = true));
+  window.addEventListener("pagehide", () => (leaving = true));
+  window.addEventListener("pageshow", () => (leaving = false));
   origFetch = window.fetch.bind(window);
   const supabaseHost = (() => {
     try {
@@ -126,7 +135,7 @@ export function installMonitor() {
   })();
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const isReport = url.includes(ENDPOINT);
+    const isReport = url.includes(ENDPOINT) || isTelemetryRequest(url, location.href);
     if (!isReport) networkActivity++;
     try {
       const res = await origFetch!(input, init);
@@ -151,22 +160,30 @@ export function installMonitor() {
       }
       return res;
     } catch (err) {
-      if (!isReport && navigator.onLine && !/abort/i.test(String((err as Error)?.name ?? ""))) {
-        let sameSite = false;
-        try {
-          const h = new URL(url, location.href).host;
-          sameSite = h === location.host || h === supabaseHost;
-        } catch {
-          /* ignore */
-        }
-        if (sameSite) {
+      if (!isReport && !leaving) {
+        const errorName = String((err as Error)?.name ?? "");
+        const message = String((err as Error)?.message ?? err).slice(0, 300);
+        const onlineAtFailure = navigator.onLine;
+        const hiddenAtFailure = document.visibilityState !== "visible";
+        // If the page reloads or navigates, this timer never fires.
+        window.setTimeout(() => {
+          const report = shouldReportNetworkFailure({
+            url,
+            base: location.href,
+            appHosts: [location.host, supabaseHost].filter(Boolean),
+            errorName,
+            online: onlineAtFailure && navigator.onLine,
+            leaving,
+            hidden: hiddenAtFailure || document.visibilityState !== "visible",
+          });
+          if (!report) return;
           send({
             kind: "request_failed",
             title: "A request could not reach the server",
             key: `network|${url.slice(0, 120)}`,
-            detail: { Error: String((err as Error)?.message ?? err).slice(0, 300), Request: url.slice(0, 300) },
+            detail: { Error: message, Request: url.slice(0, 300) },
           });
-        }
+        }, NETWORK_CONFIRM_MS);
       }
       throw err;
     }

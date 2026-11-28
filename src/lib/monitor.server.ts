@@ -32,6 +32,8 @@ export type MonitorEventInput = {
   detail?: Record<string, unknown>;
   userAgent?: string | null;
   buildId?: string | null;
+  /** Overrides the default "effect on user experience" text for this kind. */
+  userImpact?: string;
   /** Hours during which the same fingerprint will not email again. */
   dedupeHours?: number;
   /** Extra "what changed" lines for deploy notices. */
@@ -46,7 +48,7 @@ export const USER_IMPACT: Record<MonitorKind, string> = {
   rage_click:
     "The user clicked the same spot repeatedly in quick succession — a sign of frustration because the feature was slow or unresponsive.",
   request_failed:
-    "An action the user took (saving, sending, loading data) failed on the server. Their work may not have been saved or sent.",
+    "An action the user took (saving, sending, loading data) was rejected by the server with an error. Their work may not have been saved or sent.",
   broken_link:
     "A visitor followed a link to a page that doesn't exist and saw a 'Page not found' screen instead of what they were looking for.",
   server_error: "A page failed to load on the server and the user saw an error page instead of the app.",
@@ -125,7 +127,7 @@ export function alertEmailHtml(ev: MonitorEventInput, occurrences: number) {
   <p style="margin:0 0 8px"><span style="display:inline-block;background:${sevColor};color:#fff;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:4px;text-transform:uppercase">${esc(ev.severity ?? "warning")}</span> <span style="color:#888;font-size:12px">${esc(ev.kind.replace(/_/g, " "))}</span></p>
   <h2 style="margin:0 0 14px;color:#111;font-size:18px">${esc(ev.title)}</h2>
   <h3 style="margin:0 0 6px;font-size:13px;color:#111">Effect on user experience</h3>
-  <p style="margin:0 0 16px;color:#333;line-height:1.5;font-size:14px">${esc(USER_IMPACT[ev.kind])}</p>
+  <p style="margin:0 0 16px;color:#333;line-height:1.5;font-size:14px">${esc(ev.userImpact ?? USER_IMPACT[ev.kind])}</p>
   ${changes ? `<h3 style="margin:0 0 6px;font-size:13px;color:#111">What changed</h3><ul style="margin:0 0 16px;padding-left:18px;color:#333;font-size:13px;line-height:1.45">${changes}</ul>` : ""}
   <table style="width:100%;border-collapse:collapse;background:#fafafa;border:1px solid #eee;border-radius:6px;margin-bottom:14px">
     <tr><td style="padding:6px 10px;color:#666;font-size:12px">When</td><td style="padding:6px 10px;font-size:12px">${esc(sast())}</td></tr>
